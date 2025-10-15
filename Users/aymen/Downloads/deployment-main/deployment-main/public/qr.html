@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp QR Code - iGarage360</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            text-align: center;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .qr-code {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .status.ready {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.waiting {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .refresh-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        .refresh-btn:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔗 WhatsApp Web Authentication</h1>
+        <p>Scan the QR code below with your WhatsApp mobile app</p>
+        
+        <div id="status" class="status waiting">
+            Checking WhatsApp status...
+        </div>
+        
+        <div id="qr-container" class="qr-code">
+            <p>Loading QR code...</p>
+        </div>
+        
+        <button class="refresh-btn" onclick="checkStatus()">Refresh Status</button>
+        <button class="refresh-btn" onclick="restartClient()">Restart WhatsApp</button>
+        
+        <div style="margin-top: 30px; font-size: 14px; color: #666;">
+            <h3>Instructions:</h3>
+            <ol style="text-align: left;">
+                <li>Open WhatsApp on your phone</li>
+                <li>Go to Settings → Linked Devices</li>
+                <li>Tap "Link a Device"</li>
+                <li>Scan the QR code above</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        async function checkStatus() {
+            try {
+                const response = await fetch('/status');
+                const status = await response.json();
+                
+                const statusDiv = document.getElementById('status');
+                const qrContainer = document.getElementById('qr-container');
+                
+                if (status.ready) {
+                    statusDiv.className = 'status ready';
+                    statusDiv.textContent = '✅ WhatsApp is connected and ready!';
+                    qrContainer.innerHTML = '<p style="color: green;">✅ Authentication successful!</p>';
+                } else if (status.hasQR) {
+                    statusDiv.className = 'status waiting';
+                    statusDiv.textContent = '📱 Scan QR code with your WhatsApp mobile app';
+                    
+                    // Get QR code
+                    const qrResponse = await fetch('/qr');
+                    const qrData = await qrResponse.json();
+                    
+                    if (qrData.success && qrData.qr) {
+                        qrContainer.innerHTML = `<img src="${qrData.qr}" alt="WhatsApp QR Code" style="max-width: 300px;">`;
+                    } else {
+                        qrContainer.innerHTML = '<p>QR code not available yet. Please wait...</p>';
+                    }
+                } else {
+                    statusDiv.className = 'status waiting';
+                    statusDiv.textContent = '⏳ Initializing WhatsApp client...';
+                    qrContainer.innerHTML = '<p>Please wait for QR code generation...</p>';
+                }
+            } catch (error) {
+                const statusDiv = document.getElementById('status');
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '❌ Error connecting to WhatsApp server';
+                console.error('Error:', error);
+            }
+        }
+        
+        async function restartClient() {
+            try {
+                await fetch('/restart', { method: 'POST' });
+                setTimeout(checkStatus, 3000);
+            } catch (error) {
+                console.error('Error restarting client:', error);
+            }
+        }
+        
+        // Check status every 3 seconds
+        setInterval(checkStatus, 3000);
+        
+        // Initial check
+        checkStatus();
+    </script>
+</body>
+</html>
